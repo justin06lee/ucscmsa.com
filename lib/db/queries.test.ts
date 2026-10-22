@@ -78,4 +78,21 @@ describe("getPastOccurrences", () => {
     expect((await getPastOccurrences(10, now, db)).map((o) => o.eventId)).not.toContain("jummah");
     client.close();
   });
+
+  it("leaves out each Friday's one-off Jummah, even when more than a page of them is newer", async () => {
+    const { db, client } = await setup();
+    const now = new Date("2026-04-20T19:00:00.000Z");
+    const at = (start: Date, id: string, title: string) => ({
+      id, title, startTime: start, endTime: new Date(start.getTime() + 3_600_000), createdByAdminId: 1,
+    });
+    const week = 7 * 86_400_000;
+    await db.insert(events).values([
+      at(new Date("2025-01-10T21:30:00.000Z"), "social", "Game Night"),
+      ...Array.from({ length: 60 }, (_, i) =>
+        at(new Date(new Date("2026-04-17T20:30:00.000Z").getTime() - i * week), `j${i}`, i % 2 ? "Jumu'ah" : "Jummah Prayer"),
+      ),
+    ]);
+    expect((await getPastOccurrences(4, now, db)).map((o) => o.eventId)).toEqual(["social"]);
+    client.close();
+  });
 });
