@@ -1,0 +1,1237 @@
+{
+  "description": "The website of the UCSC Muslim Student Association: a public landing page and event calendar whose day view is aligned to Fajr-to-Isha prayer times, plus an admin dashboard where changes to admin membership need approval from two other admins. It serves MSA members, visitors, and the admins who run the organization.",
+  "features": [
+    "Public calendar: day (Fajr–Isha grid), month, school-year view; phone-friendly layouts",
+    "Admin dashboard: events (upcoming/past, search, filters, More menu), flyers, links, roster",
+    "Board playbook and LLM timeline chat: steps, dated timelines, check-off, sharing",
+    "Timeline step owners picked from admins, with personal my-steps view",
+    "Two-approver nominations required to add or remove admins",
+    "Google sign-in: verified ucsc.edu or extra addresses; links existing admin rows by email",
+    "Recurring events from RRULE-style rules; Jummah always one-off, API-enforced",
+    "Event pages: flyers or generated cover, viewer, RSVP, links, calendar, share, host",
+    "Cancelled and past events stay viewable; RSVP closes at event end",
+    "Landing: full-flyer upcoming cards, past events, social buttons",
+    "Cut-paper zine style: jungle homepage only, torn titles, taped flyers, ASCII 404",
+    "SEO: sitemap, robots, structured data, share images; Vercel Analytics",
+    "Token-authed import API: upserts, links, flyers, cancel, dry-run, untimed events, rate limits",
+    "WhatsApp posts and flyer images synced to events by LLM, with review holds",
+    "Daily Resend reminders: due, due soon, overdue, with mute links",
+    "Shared Google Calendar sync for saved event plans (off until configured)"
+  ],
+  "layers": [
+    {
+      "name": "Calendar UI",
+      "what": "Next.js 16 App Router pages and React 19 views for day, month, year, and event RSVP",
+      "slug": "calendar-ui",
+      "paths": [
+        "app/calendar/"
+      ]
+    },
+    {
+      "name": "Admin UI",
+      "what": "Admin dashboard pages, event form, admin roster, and nomination actions via server actions",
+      "slug": "admin-ui",
+      "paths": [
+        "app/admin/"
+      ]
+    },
+    {
+      "name": "Landing and shell",
+      "what": "Root layout with Amiri and Inter fonts, landing page, SEO metadata, sitemap, robots, 404 page",
+      "slug": "landing",
+      "paths": [
+        "app/layout.tsx",
+        "app/page.tsx",
+        "app/not-found.tsx",
+        "app/robots.ts",
+        "app/sitemap.ts",
+        "app/globals.css",
+        "app/opengraph-image.tsx"
+      ]
+    },
+    {
+      "name": "Components",
+      "what": "Shared React 19 components: site header, wiggle logo with boil ticker, Tailwind v4 form controls",
+      "slug": "components",
+      "paths": [
+        "components/"
+      ]
+    },
+    {
+      "name": "Static assets",
+      "what": "Logo PNG frames and ASCII art served from public/",
+      "slug": "assets",
+      "paths": [
+        "public/"
+      ]
+    },
+    {
+      "name": "Auth and access",
+      "what": "Auth.js v5 with Google provider, ucsc.edu allowlist, login page, admin gate",
+      "slug": "auth",
+      "paths": [
+        "auth.ts",
+        "proxy.ts",
+        "lib/auth.ts",
+        "app/api/auth/",
+        "app/login/",
+        "lib/import/auth.ts"
+      ]
+    },
+    {
+      "name": "Domain logic",
+      "what": "Plain TypeScript: prayer-time fetch from Aladhan, timezone math, recurrence expansion, site constants",
+      "slug": "domain",
+      "paths": [
+        "lib/time.ts",
+        "lib/rrule-lite.ts",
+        "lib/aladhan.ts",
+        "lib/site.ts",
+        "app/api/prayer-times/",
+        "lib/occurrence.ts",
+        "lib/admin-seed.ts",
+        "lib/auth-policy.ts",
+        "lib/event-rules.ts",
+        "lib/rate-limit.ts",
+        "lib/import/schema.ts",
+        "lib/seo.ts",
+        "lib/event-time.ts"
+      ]
+    },
+    {
+      "name": "Data",
+      "what": "Drizzle ORM over Turso libSQL: schema, queries, client, migrations via drizzle-kit",
+      "slug": "data",
+      "paths": [
+        "lib/db/",
+        "drizzle/",
+        "drizzle.config.ts",
+        "scripts/migrate.ts",
+        "scripts/seed-local.ts",
+        "scripts/screenshots.ts",
+        "scripts/optimize-logo.ts",
+        "lib/import/apply.ts",
+        "app/api/import/events/route.ts",
+        "scripts/demo-video.ts",
+        "scripts/db-inspect.ts",
+        "scripts/db-backup.ts",
+        "scripts/demo-kit.ts",
+        "scripts/events-demo.ts"
+      ]
+    },
+    {
+      "name": "Runtime and tooling",
+      "what": "Node 20+, Next.js 16 server, TypeScript 5, Tailwind v4 via PostCSS, ESLint 9",
+      "slug": "runtime",
+      "paths": [
+        "next.config.ts",
+        "postcss.config.mjs",
+        "eslint.config.mjs",
+        "tsconfig.json",
+        "package.json"
+      ]
+    },
+    {
+      "name": "Tests",
+      "what": "Vitest with happy-dom and Testing Library for unit and component tests; Playwright for e2e",
+      "slug": "tests",
+      "paths": [
+        "test/",
+        "e2e/",
+        "vitest.config.ts",
+        "playwright.config.ts"
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "name": "A calendar visit",
+      "steps": [
+        "calendar page (app/calendar/page.tsx)",
+        "occurrence query (lib/db/queries.ts)",
+        "recurrence expansion (lib/rrule-lite.ts)",
+        "prayer times (lib/aladhan.ts via app/api/prayer-times/)",
+        "day view (app/calendar/day-view.tsx; day-agenda.tsx on phones)"
+      ]
+    },
+    {
+      "name": "An admin event edit (flyers included)",
+      "steps": [
+        "admin layout gate (app/admin/layout.tsx, requireAdmin in lib/auth.ts)",
+        "event form (app/admin/events/event-form.tsx)",
+        "server action (app/admin/_actions.ts)",
+        "flyer upload: re-encode, store via lib/storage.ts (Vercel Blob)",
+        "Drizzle client and schema (lib/db/client.ts, lib/db/schema.ts)",
+        "Turso libSQL database"
+      ]
+    },
+    {
+      "name": "An admin nomination",
+      "steps": [
+        "nominate form (app/admin/nominations/nominate-form.tsx)",
+        "server action (app/admin/_actions.ts)",
+        "approval actions (app/admin/nominations/actions-row.tsx)",
+        "apply approved change (app/admin/_apply-nomination.ts)",
+        "lib/db/schema.ts"
+      ]
+    },
+    {
+      "name": "Sign-in",
+      "steps": [
+        "login page (app/login/page.tsx)",
+        "Auth.js Google provider (auth.ts)",
+        "verified-email check: ucsc.edu or EXTRA_ALLOWED_EMAILS only (auth.ts, lib/auth-policy.ts)",
+        "email linking to existing user row (allowDangerousEmailAccountLinking, auth.ts)",
+        "ADMIN_SEED_EMAILS seed (seedAdminIfEligible)",
+        "session used by requireAdmin (lib/auth.ts)"
+      ]
+    }
+  ],
+  "layout": [
+    "app/ — Next.js App Router: pages, layouts, server actions, route handlers",
+    "app/globals.css — cut-paper zine styles: scrap strips, taped flyers, marker circles, buttons",
+    "app/calendar/ — public calendar: day, month, year views, RSVP, and day-agenda.tsx and month-agenda.tsx phone lists",
+    "app/calendar/events/[id]/ — event page; load-event.ts shared with opengraph-image.tsx share image; image/[variant]/ flyer serving, two cached sizes",
+    "app/admin/ — admin dashboard: Events page (page.tsx, events-list.tsx, _event-rows.ts, row-menu.tsx More menu) with upcoming/past tabs, search, filters and row actions; admins; nominations",
+    "app/admin/playbook/ — board playbook: category home (page.tsx), [category]/ steps with step-editor.tsx, category-editor.tsx, _actions.ts",
+    "app/admin/plan/ — board timeline chat (plan-chat.tsx), saved timelines at [id]/ (timeline-view.tsx), _actions.ts; public shared timeline page at app/timeline/[slug]/",
+    "app/api/ — route handlers for Auth.js, prayer times, event import, and flyer upload (app/api/import/events/)",
+    "components/ — shared header, wiggle logo, form controls, intent-link.tsx (hover/focus prefetch), event-cover.tsx (flyer or generated cover), event-list-card.tsx (timeline card), past-events list; admin/ holds event-origin markers; linkified-text.tsx turns URLs in descriptions into short labelled links; playbook/ holds step-text.tsx, timeline-items.tsx and sortable-list.tsx (drag handle reorder for categories and steps)",
+    "lib/ — auth, domain helpers, event-rules, storage.ts (flyer Blob store behind an interface), attempt.ts (optimistic update with rollback), action-result.ts (action failure shape: code plus sentence), import/, db/, playbook-content.ts (default categories and steps), playbook-db.ts (Playbook and saved-timeline queries), timeline-plan.ts (timeline rules and keyword fallback), timeline-llm.ts (DeepInfra chat turn)",
+    "lib/step-owners.ts, lib/email.ts, lib/step-emails.ts, lib/reminders.ts, lib/mute-token.ts, lib/gcal.ts, lib/calendar-sync.ts — step owners, Resend reminders with mute links, shared Google Calendar sync",
+    "lib/rrule-lite.ts, lib/time.ts, lib/seo.ts — recurrence expansion, timezone/prayer-window math, sitemap listing rule",
+    "drizzle/ — generated migrations",
+    "auth.ts (Auth.js config, Google provider, email linking) and lib/auth-policy.ts (strict verified-email sign-in rule); proxy.ts (Next 16 request proxy, replaces middleware.ts)",
+    "public/ — logo frames, ASCII 404 art, Google Search Console verification file (never delete)",
+    "test/ — Vitest setup and database helpers; test/auth-linking.test.ts runs sign-in and email linking end to end; e2e/ — Playwright specs"
+  ],
+  "run": [
+    "bun install — install dependencies (README)",
+    "cp .env.local.example .env.local — create local environment file, then set AUTH_SECRET, Google OAuth, ADMIN_SEED_EMAILS",
+    "bun run dev — start the Next.js dev server at http://localhost:3000",
+    "bun run build — production build via next build",
+    "bun run start — serve the production build",
+    "bun run test — run Vitest unit, integration, and component tests; use --maxWorkers=2 on shared tenet",
+    "bun run test:e2e — Playwright end-to-end tests; --workers=1 on tenet",
+    "bun run db:migrate — apply migrations with bun and .env.local (run db:generate after schema changes)",
+    "bun scripts/wa-announcements.ts read --since <t> | import <batch> --check|--dry-run — daily WhatsApp → calendar import (docs/whatsapp-import.md)",
+    "git push tenet <sha>:refs/heads/check/<name>, then ssh tenet '~/work/bin/ucscmsa-check <sha> [unit|build|e2e|all]' — every build and test run (Vitest, tsc, eslint, build, Playwright on next start), on tenet with local file: DBs"
+  ],
+  "conventions": [
+    "This is not the Next.js you know: read node_modules/next/dist/docs/ before writing code (AGENTS.md)",
+    "Use proxy.ts, not middleware.ts (README)",
+    "Use bun for dependency installation, scripts and migrations; bun.lock is the lockfile",
+    "Local dev uses local.db (gitignored); production uses TURSO_DATABASE_URL and TURSO_AUTH_TOKEN (README)",
+    "After schema changes run bun run db:generate, then apply the reviewed migration to the intended database",
+    "Seed ADMIN_SEED_EMAILS with at least three ucsc.edu emails (README)",
+    "Never remove the last admin; the nominator cannot approve their own nomination (README)",
+    "CLAUDE.md only imports AGENTS.md (CLAUDE.md)",
+    "Heavy work runs on tenet, never the 8 GB Mac: builds, tests, e2e, Lighthouse, screenshots, servers, bulk image work; the Mac edits, does git, msa-sync and prod backups/migrations"
+  ],
+  "layerSheets": {
+    "admin-ui": {
+      "summary": "Admin pages and actions call requireAdmin before data access. Events, flyer editing, the Playbook, the timeline chat, roster and nominations live here. The Playbook is a plain manual: general categories with numbered steps (lead time, when-to-skip note, form links), edited in plain fields with no markdown. The timeline chat asks at most two follow-ups through the planner in lib/, then saves a dated timeline per account that can be ticked off and shared at /timeline/<slug>.",
+      "map": [
+        {
+          "name": "Event list and create/edit/delete",
+          "files": [
+            "app/admin/_actions.ts",
+            "app/admin/events/event-form.tsx",
+            "app/admin/events/[id]/edit/page.tsx",
+            "app/admin/page.tsx"
+          ]
+        },
+        {
+          "name": "Imported and cancelled markers on events",
+          "files": [
+            "components/admin/event-origin.tsx",
+            "app/admin/page.tsx",
+            "app/admin/events/[id]/edit/page.tsx",
+            "components/admin/event-origin.test.tsx"
+          ]
+        },
+        {
+          "name": "Event input validation and recurrence fields",
+          "files": [
+            "lib/event-rules.ts",
+            "app/admin/_schemas.ts",
+            "app/admin/_schemas.test.ts"
+          ]
+        },
+        {
+          "name": "Admin nominations (promote and demote) and voting",
+          "files": [
+            "app/admin/nominations/page.tsx",
+            "app/admin/nominations/nominate-form.tsx",
+            "app/admin/nominations/actions-row.tsx",
+            "app/admin/_governance.ts"
+          ]
+        },
+        {
+          "name": "Quorum application of nominations",
+          "files": [
+            "app/admin/_apply-nomination.ts",
+            "app/admin/_governance.ts",
+            "app/admin/_actions.ts"
+          ]
+        },
+        {
+          "name": "Admin roster and removal nomination",
+          "files": [
+            "app/admin/admins/page.tsx",
+            "app/admin/admins/demote-form.tsx"
+          ]
+        },
+        {
+          "name": "Admin gate and error screen",
+          "files": [
+            "app/admin/layout.tsx",
+            "app/admin/pages-authz.test.ts",
+            "app/admin/error.tsx"
+          ]
+        }
+      ],
+      "flows": [
+        {
+          "name": "Create or edit an event",
+          "steps": [
+            "event-form.tsx collects fields and submits a FormData through the onSubmit prop",
+            "The new or edit page passes a server action wrapper that calls createEvent or updateEvent in _actions.ts",
+            "_actions.ts converts the form with formToObject, joining recurrenceByWeekday into a comma list",
+            "resolveDates fills blank dates for recurring events using today's local date",
+            "eventInputSchema in _schemas.ts validates the input against the rules in lib/event-rules.ts",
+            "The row is written to events via Drizzle, the admin paths are revalidated, and the landing page is refreshed"
+          ]
+        },
+        {
+          "name": "Nominate and approve an admin",
+          "steps": [
+            "nominate-form.tsx or demote-form.tsx sets action to promote or demote and calls nominateAdmin",
+            "createNomination in _governance.ts checks the input and, for demote, that the target exists and is not the acting admin",
+            "A pending row is inserted into adminNominations inside a transaction",
+            "Another admin clicks Approve in actions-row.tsx, which calls approveNomination",
+            "approveNominationTx records the approval and calls applyIfQuorum",
+            "applyIfQuorum in _apply-nomination.ts counts only current admins' approvals and applies the change once quorum is met",
+            "A concurrent approval that loses the write race gets SQLITE_BUSY and is retried; it never applies twice"
+          ]
+        }
+      ],
+      "files": [
+        "app/admin/_actions.ts — server actions for events and nominations, the only write entry points",
+        "app/admin/_governance.ts — database halves of nomination create, approve and cancel",
+        "app/admin/_apply-nomination.ts — quorum check that applies or voids a nomination",
+        "app/admin/_schemas.ts — zod schemas for event input and nominations",
+        "lib/event-rules.ts — event field rules shared by the admin form and the import API",
+        "app/admin/layout.tsx — admin gate and shell wrapping every admin page",
+        "app/admin/page.tsx — event list with origin markers and links to create and edit",
+        "app/admin/events/event-form.tsx — shared client form for creating and editing events",
+        "components/admin/event-origin.tsx — Imported and Cancelled markers and the source reference link for admin event rows",
+        "components/admin/event-origin.test.tsx — tests for origin labels, badges and when the source ref becomes a link",
+        "app/admin/nominations/page.tsx — nomination list with approval state",
+        "app/admin/nominations/actions-row.tsx — approve and cancel buttons for a nomination",
+        "app/admin/nominations/nominate-form.tsx — form to nominate a new admin by UCSC email",
+        "app/admin/admins/page.tsx — roster of current admins and their origin",
+        "app/admin/admins/demote-form.tsx — button that nominates an admin for removal",
+        "app/admin/error.tsx — error screen, with a separate message for non-admins",
+        "app/admin/pages-authz.test.ts — checks that every admin page calls requireAdmin itself"
+      ],
+      "rules": [
+        "Every admin page and the layout must call requireAdmin() before reading or writing data",
+        "Mobile layout changes in admin pages must keep the requireAdmin() calls at the top of each page; pages-authz.test.ts fails otherwise",
+        "Admin form text must stay at 16px or larger, or iOS zooms in when a field is focused",
+        "Admin controls must stay at least 44px tall for touch; e2e/mobile.spec.ts fails on smaller targets",
+        "A nominator's own approval never counts toward quorum; only current admins' approvals count",
+        "A nomination whose nominator is no longer an admin is void and must not be applied",
+        "Only pending nominations can be applied; applyIfQuorum returns not_pending otherwise",
+        "Concurrent approvals serialize on the write: the losing request gets SQLITE_BUSY and must be retried, never applied twice",
+        "Demoting an admin deletes the history of the nominations and approvals they made (open #24); fixing it touches lib/auth.ts and waits on a ruling",
+        "An admin cannot nominate themselves for demotion (cannot_nominate_self)",
+        "The nomination's database work runs in a transaction, so the check and the write stay together",
+        "Event dates are validated as real calendar dates between 2000 and 2100 to keep recurrence expansion bounded",
+        "Recurring events with no dates fall back to today for the start date and to the start date for the end date",
+        "Event field rules live in lib/event-rules.ts and are shared by the admin form and the import API; change them there, never in a copy",
+        "Admin edits and deletes stamp the event so an import upsert that conflicts with it is refused unless the request sets override to true",
+        "Playbook (app/admin/playbook): categories and steps in migration 0010's tables; reorder only in Edit, within a category. Timelines (app/admin/plan) are per account. Keep app/admin/plan/_plan.ts: import and event edit use it."
+      ],
+      "edges": [
+        "Auth and access — requireAdmin() in lib/auth.ts gates every page; the session carries user.adminId; lib/auth.ts is unchanged until the sign-in ruling",
+        "Data — Drizzle queries against lib/db/schema.ts tables events, admins, adminNominations, adminApprovals, adminRemovals and users, via lib/db/client.ts; schema changes ship with a migration",
+        "Event import API — app/api/import/events/route.ts upserts events by source and source_id using the rules in lib/event-rules.ts; it sets the source, sourceRef, importedAt and cancelledAt fields that the admin list and edit panel display; admin edits and deletes are what its conflict check protects",
+        "Domain logic — parseHMInLocal and toLocalYmd and formatLocal from lib/time.ts for local date and time handling",
+        "Recurrence — lib/rrule-lite.ts expands recurring events into occurrences",
+        "Components — Button, Input, Select, DatePicker, TimePicker, Checkbox, Textarea from components/ui/ and SiteHeader from components/site-header",
+        "Calendar UI — events created here are shown on the calendar pages in app/calendar/; cancelled events stay reachable there with a cancelled notice and no RSVP section; RSVPs are accepted only for real occurrences of an event (lib/db/queries.ts)",
+        "Landing page — event changes revalidate it so it refreshes after an edit",
+        "Tests — the database halves in _governance.ts are tested against a local database, pinned by test/env-guard.test.ts"
+      ]
+    },
+    "data": {
+      "summary": "Drizzle schema, libSQL/Turso connection, migrations, event queries and import writes live here, along with Blob flyer storage and local seed/demo/backup scripts. Migrations are generated and applied in order; inspect and back up production before changes. Range queries pre-filter before recurrence expansion; imports match source and sourceId. Migration 0010 adds playbook_categories, playbook_steps and timelines (queries in lib/playbook-db.ts); the older guides, card_versions and task_templates tables stay in place, unused by the Playbook.",
+      "map": [
+        {
+          "name": "Event and occurrence data (range, upcoming, and past queries)",
+          "files": [
+            "lib/db/queries.ts",
+            "lib/db/schema.ts"
+          ]
+        },
+        {
+          "name": "Event links field (kind, label, url)",
+          "files": [
+            "lib/db/schema.ts",
+            "lib/db/queries.ts"
+          ]
+        },
+        {
+          "name": "Event flyer images (upload, Blob storage, serving, cleanup)",
+          "files": [
+            "lib/db/schema.ts",
+            "next.config.ts"
+          ]
+        },
+        {
+          "name": "Database schema (tables, columns, indexes, constraints)",
+          "files": [
+            "lib/db/schema.ts",
+            "drizzle/0002_melodic_redwing.sql"
+          ]
+        },
+        {
+          "name": "Schema migrations (adding or changing tables)",
+          "files": [
+            "drizzle.config.ts",
+            "drizzle/0002_melodic_redwing.sql",
+            "scripts/migrate.ts"
+          ]
+        },
+        {
+          "name": "Event import API (batch upsert, cancel, restore, dry run, sitemap refresh)",
+          "files": [
+            "app/api/import/events/route.ts",
+            "lib/import/apply.ts"
+          ]
+        },
+        {
+          "name": "Database connection and client setup",
+          "files": [
+            "lib/db/client.ts",
+            "drizzle.config.ts"
+          ]
+        },
+        {
+          "name": "Local seed data for screenshots, e2e, and Lighthouse",
+          "files": [
+            "scripts/seed-local.ts",
+            "scripts/screenshots.ts"
+          ]
+        },
+        {
+          "name": "Demo video recording script",
+          "files": [
+            "scripts/demo-video.ts"
+          ]
+        },
+        {
+          "name": "Logo asset optimization",
+          "files": [
+            "scripts/optimize-logo.ts"
+          ]
+        },
+        {
+          "name": "Database inspection and backup (row counts, migrations, dump and restore check)",
+          "files": [
+            "scripts/db-backup.ts",
+            "scripts/db-inspect.ts"
+          ]
+        }
+      ],
+      "flows": [
+        {
+          "name": "Schema change and migration",
+          "steps": [
+            "Edit the table definition in lib/db/schema.ts",
+            "Generate a new SQL migration with drizzle-kit using drizzle.config.ts",
+            "Review the generated file in drizzle/ (new numbered .sql file)",
+            "Apply it with scripts/migrate.ts against TURSO_DATABASE_URL (or file:./local.db by default)",
+            "Update queries in lib/db/queries.ts to match the new columns"
+          ]
+        },
+        {
+          "name": "Production backup before a migration",
+          "steps": [
+            "Run scripts/db-inspect.ts to read recorded migrations, row counts, and foreign key status (no row contents printed)",
+            "Run scripts/db-backup.ts to write an owner-only SQL dump",
+            "The same script restores the dump into a scratch database and compares every table's row count",
+            "Apply pending migrations with scripts/migrate.ts",
+            "Inspect again and compare row counts before and after"
+          ]
+        },
+        {
+          "name": "Event flyer image upload",
+          "steps": [
+            "An admin action (uploadEventImages) receives the file for an event",
+            "The format is detected from the file content, and other types or images over 50 megapixels are refused",
+            "The image is re-encoded with metadata removed into card (480), page (1200), and full (2000) WebP sizes",
+            "Each size is stored through lib/storage.ts under flyers/<eventId>/ with stable paths",
+            "The ordered image list with Blob URLs is saved to events.images",
+            "Removing an image or deleting an event deletes its files through lib/storage.ts"
+          ]
+        },
+        {
+          "name": "Event import batch",
+          "steps": [
+            "A client POSTs a batch to /api/import/events with a bearer token",
+            "The route checks the token and validates the batch",
+            "lib/import/apply.ts applies the upsert, cancel, and restore items, each matched on (source, sourceId)",
+            "With dryRun set to true, the batch is evaluated and nothing is written"
+          ]
+        },
+        {
+          "name": "Event range read",
+          "steps": [
+            "Caller passes a rangeStart and rangeEnd Date to getOccurrencesInRange in lib/db/queries.ts",
+            "Query selects events overlapping the range: non-recurring by end time, recurring by until date",
+            "Results are ordered by start time and capped at 5000 rows",
+            "Rows are expanded into occurrences by lib/rrule-lite.ts outside this layer"
+          ]
+        }
+      ],
+      "files": [
+        "lib/db/schema.ts — Drizzle table definitions for Auth.js, events, RSVPs, cancellations, admins, and prayer cache",
+        "lib/db/queries.ts — range, upcoming, and past occurrence reads over events",
+        "lib/db/client.ts — libSQL client and Drizzle instance from TURSO_DATABASE_URL",
+        "lib/storage.ts — Blob adapter for flyer files behind put, get URL, and delete",
+        "app/api/import/events/route.ts — bearer-token POST endpoint for event import batches, with cache revalidation after writes",
+        "lib/import/apply.ts — applies import upserts, cancels, and restores keyed on source and sourceId",
+        "next.config.ts — allows the Blob host for next/image flyer serving",
+        "drizzle/0002_melodic_redwing.sql — latest migration adding admin_removals and rebuilding events",
+        "drizzle/0001_yellow_sharon_ventura.sql — indexes and rebuilt event_cancellations with date format check",
+        "drizzle/0000_massive_blackheart.sql — initial schema for auth, admin, and event tables",
+        "drizzle.config.ts — drizzle-kit settings for the turso dialect and schema path"
+      ],
+      "rules": [
+        "Never point seed-local.ts at a remote database; it accepts file: URLs only",
+        "Migrations that rebuild a table (see drizzle/0001 and 0002) turn PRAGMA foreign_keys off and back on; keep that pattern when hand-editing generated SQL",
+        "The events query caps results at 5000 rows; a range that exceeds it is silently truncated",
+        "Non-recurring events match by end time overlapping the range, while recurring events match by recurrence_until, so both branches must stay in sync when the filter changes",
+        "client.ts throws at import if TURSO_DATABASE_URL is unset",
+        "Import items must reuse a stable sourceId for the same source event, so a re-sent batch updates the existing row instead of creating a duplicate",
+        "Import times are Santa Cruz wall-clock times, not UTC; payloads must not be sent in UTC",
+        "On Vercel, revalidatePath(\"/sitemap.xml\") from the import route does not refresh the sitemap, so imported events appear in /sitemap.xml only after its hourly revalidation",
+        "events.links (migration 0005) is JSON [{kind,label,url}], max 5, label optional with a default per kind, checked by eventLinks in lib/event-rules.ts; an import upsert replaces the list (leaving links out clears it); the admin form changes links only when it sends linkUrl fields, so a form without them never wipes imported links",
+        "events.images (migration 0006) is the ordered image list as JSON with Blob URLs; import upserts never touch it; every removal and event delete must also delete the files under flyers/<eventId>/ (lib/storage.ts)",
+        "Timeline ticks write one item in place with json_set (setItemDone in lib/playbook-db.ts), because the owner and the step's assignee can tick at once; don't go back to rewriting the whole items array for ticks"
+      ],
+      "edges": [
+        "Domain logic — rrule-lite.ts expands the rows returned by queries.ts into occurrences",
+        "Auth and access — Auth.js tables in schema.ts back the Drizzle adapter for sign-in and sessions",
+        "Admin UI and Calendar UI — server actions and pages call the query helpers and write through the schema",
+        "Frontend — admin actions uploadEventImages, setEventImages, and removeEventImage define the image and link field contract, and next/image serves flyers from the Blob host",
+        "Storage — flyer files are written to Vercel Blob through the put, get URL, and delete interface in lib/storage.ts",
+        "Import clients — batches posted to /api/import/events come from outside the app, such as the WhatsApp announcements importer, and are applied through lib/import/apply.ts",
+        "Tests — e2e runs use the database seeded by scripts/seed-local.ts"
+      ]
+    },
+    "calendar-ui": {
+      "summary": "The Calendar UI renders day, month, and year views and an event detail page with RSVP. Server pages read the view and date from the URL, fetch expanded occurrences and prayer times, and pass them as props; only the navigation, day timeline, and RSVP form run on the client. Below 768px the day view becomes one time-ordered list with prayer markers, while wider screens keep the lane grid. Each occurrence, not the event row, is the unit that gets placed, grouped, and RSVP'd, and all day math uses the site timezone.",
+      "map": [
+        {
+          "name": "Calendar page and view switching (day, month, year)",
+          "files": [
+            "app/calendar/page.tsx",
+            "app/calendar/calendar-nav.tsx"
+          ]
+        },
+        {
+          "name": "Day timeline and phone day agenda with prayer markers",
+          "files": [
+            "app/calendar/day-view.tsx",
+            "app/calendar/day-agenda.tsx",
+            "app/calendar/day-view.test.tsx"
+          ]
+        },
+        {
+          "name": "Month grid (tiny flyers) and month list",
+          "files": [
+            "app/calendar/month-view.tsx",
+            "app/calendar/month-agenda.tsx"
+          ]
+        },
+        {
+          "name": "School-year overview, Sep to Aug",
+          "files": [
+            "app/calendar/year-view.tsx"
+          ]
+        },
+        {
+          "name": "Event detail page, its share image, lookup, and sign-in link",
+          "files": [
+            "app/calendar/events/[id]/page.tsx",
+            "app/calendar/events/[id]/opengraph-image.tsx",
+            "app/calendar/events/[id]/load-event.ts"
+          ]
+        },
+        {
+          "name": "RSVP buttons and save action",
+          "files": [
+            "app/calendar/events/[id]/rsvp-form.tsx",
+            "app/calendar/_actions.ts"
+          ]
+        },
+        {
+          "name": "Loading skeleton (square, like the paper) and error fallback",
+          "files": [
+            "app/calendar/calendar-skeleton.tsx",
+            "app/calendar/error.tsx"
+          ]
+        }
+      ],
+      "flows": [
+        {
+          "name": "Open a view",
+          "steps": [
+            "URL gives view and date; parseView falls back to month and parseDate to today",
+            "page.tsx computes the day, month-grid, or year range with lib/time helpers",
+            "getOccurrencesInRange loads occurrences and getPrayerTimes loads prayer times",
+            "The matching view receives occurrences as props, plus prayer times for the day view",
+            "CalendarNav moves the date by one day, month, or year and updates the URL"
+          ]
+        },
+        {
+          "name": "Place a day's events",
+          "steps": [
+            "day-view.tsx clips each occurrence to the local day",
+            "Below 768px, DayAgenda replaces the grid: one time-ordered list with the six prayer markers and a Now line on today",
+            "From 768px, untimed events and timed ones of LONG_MIN (4 h) or more sit in rows above the grid; overlapping others get lanes, counting a minimum chip height",
+            "Lanes sit on the hour grid by HOUR_H; prayer times are lines"
+          ]
+        },
+        {
+          "name": "RSVP to an occurrence",
+          "steps": [
+            "User picks yes, maybe, or no in rsvp-form.tsx",
+            "The form sets eventId, occurrenceStart, and status, then calls rsvp",
+            "_actions.ts checks the session first",
+            "zod validates the input",
+            "findOccurrence confirms the occurrence is real",
+            "The answer is saved to eventRsvps and the path is revalidated",
+            "On failure the returned error code is shown in the form"
+          ]
+        },
+        {
+          "name": "Sign in to RSVP from an event page",
+          "steps": [
+            "A signed-out visitor sees the sign-in link on the event page instead of the RSVP buttons",
+            "The link goes to /login?callbackUrl=<this event>",
+            "After signing in, the visitor returns to the same event"
+          ]
+        }
+      ],
+      "files": [
+        "app/calendar/page.tsx — reads view and date from the URL and loads the data for one view",
+        "app/calendar/day-view.tsx — day grid from 768px: lanes, prayer lines, now marker, untimed and long-event rows",
+        "app/calendar/day-agenda.tsx — phone day list as a timeline: the six prayer times as stops, events as list cards; untimed events first, above Fajr",
+        "app/calendar/month-view.tsx — month grid grouping occurrences by local day, with dots on phones",
+        "app/calendar/month-agenda.tsx — phone month list under the grid, a timeline of days with list cards",
+        "app/calendar/year-view.tsx — phone two-column month tap targets, wider screens shaded mini grids",
+        "app/calendar/calendar-nav.tsx — previous, next, and today controls, short day title, and view switcher",
+        "app/calendar/day-view.test.tsx — tests for the grid and the phone agenda order",
+        "app/calendar/_actions.ts — server actions that save and clear an RSVP",
+        "app/calendar/events/[id]/page.tsx — event page, after Luma: cover left, details and an RSVP box right, About below; stacked on phones; passed or cancelled hides RSVP",
+        "app/calendar/events/[id]/rsvp-form.tsx — yes, maybe, and no buttons that call the RSVP action",
+        "app/calendar/layout.tsx — mounts the site header over every calendar page",
+        "app/calendar/calendar-skeleton.tsx — Suspense fallback for the view while its data loads",
+        "app/calendar/error.tsx — retry fallback when the calendar fails to load"
+      ],
+      "rules": [
+        "Views only group and place the occurrences they are given; recurrence expansion and cancellations happen upstream, so do not re-expand events inside a view.",
+        "An occurrence belongs to the site-timezone day its start falls on (toLocalYmd); keep day math in lib/time. Show times only via lib/event-time.ts: a date_only/start_only event's stored 00:00 start and end-of-day end are stand-ins, never shown.",
+        "The date param must match YYYY-MM-DD; any other value silently becomes today, and an unknown view becomes month.",
+        "rsvp must call findOccurrence before writing, or arbitrary timestamps and unknown event ids get in.",
+        "rsvp returns ok false with an error code (login_required, invalid_input) instead of throwing; rsvp-form reads that shape.",
+        "loadEvent (load-event.ts) is wrapped in React cache so generateMetadata and the page share one lookup per request; opengraph-image uses it too.",
+        "day-view.tsx, calendar-nav.tsx, and rsvp-form.tsx are client components; keep lib/db and lib/auth imports out of them and pass data as props.",
+        "Grid positions are hours times var(--hour-h) (36-56px, so a day fits the screen); tests read data-at/data-hours. MIN_EVENT_H at HOUR_H sets lanes; start-only blocks are OPEN_END_MIN long, open-edged.",
+        "The day view renders DayAgenda and the grid both, so grid assertions in day-view.test.tsx are scoped to the grid.",
+        "The phone list and the grid switch at 768px, and the e2e mobile test expects the grid at 768, so change the breakpoint and that test together.",
+        "Events cancelled by the importer (cancelled_at set) are excluded from public queries, so they leave the calendar views.",
+        "A cancelled event's page loads by direct link with a cancelled notice and no RSVP, and stays in the sitemap until its date passes (listedInSitemap in lib/seo.ts).",
+        "Every ?view=/?date= URL canonicalizes to /calendar; event pages canonicalize without ?occurrence (lib/seo.ts)."
+      ],
+      "edges": [
+        "Domain logic — lib/time (day and range math), lib/event-time (time text), lib/rrule-lite (Occurrence), lib/occurrence (the event page's occurrence), lib/aladhan (prayer times), lib/site (names)",
+        "Data — lib/db/queries supplies getOccurrencesInRange, findOccurrence, and getPastOccurrences (all exclude cancelled events); lib/db/schema defines events, eventCancellations, and eventRsvps",
+        "Auth and access — lib/auth getSession gates RSVP saves and the event page reads the session; the sign-in link hands off to the login page",
+        "Components — components/site-header via app/calendar/layout.tsx, components/fade-in around the views, components/ui/button for controls",
+        "E2E tests — e2e/mobile.spec.ts checks the phone day order, the month list, and that 768px keeps the grid; e2e/import-ui.spec.ts checks the cancelled event page and the RSVP sign-in link target",
+        "Event import — the import API (app/api/import/events) writes events and cancellations that the calendar reads; the calendar does not call it"
+      ]
+    },
+    "components": {
+      "summary": "Shared React 19 interface: header, logo, public event cards, form controls and board components. Most form controls accept controlled or default values. Logo motion uses one shared BoilTickerProvider tick; reduced motion freezes it. Controls respect phone touch and text sizes. On feat/playbook-agent, the shared visual editor lazy-loads BlockNote only for editing cards and guides. The reader renders validated nested blocks as escaped React elements, with labeled http(s) links. Formatting and nesting are stored losslessly; legacy guide text remains readable.",
+      "map": [
+        {
+          "name": "Text inputs, textareas, buttons",
+          "files": [
+            "components/ui/input.tsx",
+            "components/ui/textarea.tsx",
+            "components/ui/button.tsx"
+          ]
+        },
+        {
+          "name": "Date entry",
+          "files": [
+            "components/ui/date-picker.tsx"
+          ]
+        },
+        {
+          "name": "Time entry",
+          "files": [
+            "components/ui/time-picker.tsx"
+          ]
+        },
+        {
+          "name": "Dropdown select",
+          "files": [
+            "components/ui/select.tsx"
+          ]
+        },
+        {
+          "name": "Checkbox",
+          "files": [
+            "components/ui/checkbox.tsx"
+          ]
+        },
+        {
+          "name": "Top bar: see-through site header, navigation links and phone admin menu",
+          "files": [
+            "components/site-header.tsx"
+          ]
+        },
+        {
+          "name": "Animated logo (icon)",
+          "files": [
+            "components/logo/wiggle-icon.tsx",
+            "components/logo/boil-ticker.tsx"
+          ]
+        },
+        {
+          "name": "Animated logo (letters, MSA at UCSC, phone width sizing)",
+          "files": [
+            "components/logo/wiggle-letters.tsx",
+            "components/logo/boil-ticker.tsx"
+          ]
+        },
+        {
+          "name": "Upcoming cards on the landing (whole flyer taped in a 4:5 frame, title, day and time, place, one link; RSVP button under it for a form link)",
+          "files": [
+            "components/upcoming-events.tsx"
+          ]
+        },
+        {
+          "name": "Past events on the landing (list cards: small untaped cover left, title, time, place; two across from sm)",
+          "files": [
+            "components/past-events.tsx"
+          ]
+        },
+        {
+          "name": "Entrance fade",
+          "files": [
+            "components/fade-in.tsx"
+          ]
+        },
+        {
+          "name": "Import and cancelled markers (admin event list and edit origin panel)",
+          "files": [
+            "components/admin/event-origin.tsx",
+            "components/admin/event-origin.test.tsx"
+          ]
+        },
+        {
+          "name": "Share images (tagline, OG card) and landing prayer space",
+          "files": [
+            "components/og/og-card.tsx",
+            "components/prayer-space.tsx"
+          ]
+        },
+        {
+          "name": "Links in free text, only http(s), never HTML, opening in a new tab (event descriptions)",
+          "files": [
+            "components/linkified-text.tsx",
+            "components/linkified-text.test.tsx"
+          ]
+        }
+      ],
+      "flows": [
+        {
+          "name": "Logo animation",
+          "steps": [
+            "BoilTickerProvider reads prefers-reduced-motion through useSyncExternalStore.",
+            "If motion is allowed, a window interval (default 250 ms) increments tick; if reduced, no interval runs and tick stays 0.",
+            "WiggleIcon and WiggleLetters read tick through useBoilTick.",
+            "WiggleIcon picks variant 1 or 2 from tick; WiggleLetters gives each glyph a phase from phaseForIndex so the letters move out of step.",
+            "Each frame renders as an img from /letters/…webp, with tick 0 forcing variant 1."
+          ]
+        },
+        {
+          "name": "Form control value",
+          "steps": [
+            "The parent passes value (controlled) or defaultValue (uncontrolled).",
+            "The control keeps internal state only when value is undefined.",
+            "The user types, picks a day, picks a time, or chooses an option.",
+            "The control calls onChange with a string: yyyy-MM-dd for dates, 24-hour H:mm for times, the option value for selects."
+          ]
+        },
+        {
+          "name": "Active nav link",
+          "steps": [
+            "SiteHeader reads the pathname with usePathname.",
+            "pickActiveHref finds the longest nav href that equals the path or is a prefix followed by '/'.",
+            "That single link is marked active; the rest are not."
+          ]
+        },
+        {
+          "name": "Import markers",
+          "steps": [
+            "The admin list and edit page pass the events row to the shared origin helpers in event-origin.tsx.",
+            "importLabel returns nothing for source 'manual', 'WhatsApp' for 'whatsapp', and 'Imported (<source>)' for other sources.",
+            "EventBadges adds a 'Cancelled' badge when cancelledAt is set; cancelled events stay in the admin list.",
+            "The edit page's origin panel shows the badges and SourceRef, then the overwrite note.",
+            "Once adminEditedAt is set, the panel note switches to the edited-here date instead of the import warning."
+          ]
+        }
+      ],
+      "files": [
+        "components/site-header.tsx — top bar with public and admin nav sets, prefix-based active link, and the phone admin menu (closes on Escape)",
+        "components/logo/boil-ticker.tsx — shared tick context and reduced-motion check",
+        "components/logo/wiggle-icon.tsx — single animated logo image for the hero",
+        "components/logo/wiggle-letters.tsx — the 'MSA at UCSC' letter strip with per-glyph phase and width-scaled glyphs",
+        "components/upcoming-events.tsx — async server list of next occurrences with fallback text",
+        "components/past-events.tsx — landing list of the most recent past events, newest first, linking to the calendar",
+        "components/og/og-card.tsx — share-card image with the tagline 'Events and prayer times · ucscmsa.com'",
+        "components/admin/event-origin.tsx — import and cancelled badges, source labels, and the guarded source-reference link",
+        "components/ui/date-picker.tsx — calendar popup that writes yyyy-MM-dd",
+        "components/ui/time-picker.tsx — 12-hour display over a 24-hour value, with popup",
+        "components/ui/select.tsx — keyboard-driven dropdown over option objects",
+        "components/ui/input.tsx — base text input with caller className appended",
+        "components/ui/textarea.tsx — base textarea with caller className appended",
+        "components/ui/button.tsx — variant and size button, type defaults to button",
+        "components/ui/checkbox.tsx — label-wrapped checkbox, 44px touch target, controlled or uncontrolled state"
+      ],
+      "rules": [
+        "Animated logo parts read the shared tick through useBoilTick; a new animated element should use that tick, not its own timer.",
+        "WiggleLetters glyphs must size from the viewport width; a fixed minimum height pushed the last letters off the right edge on 390px phones.",
+        "Passing value makes a form control controlled; defaultValue is then ignored.",
+        "DatePicker values are yyyy-MM-dd and TimePicker values 24-hour H:mm (parseHmm); the 12-hour display is only the UI.",
+        "Button defaults to type=\"button\"; a submit button sets type=\"submit\".",
+        "FadeIn is CSS-only; JS opacity would hide server HTML until hydration.",
+        "UpcomingEvents is an async server component; keep its try/catch so a database failure shows the fallback line.",
+        "PastEvents stays below Upcoming and quieter than it: list cards with small covers on the left, never full flyers, no tape (.pasted.event-list-card__cover::before).",
+        "SiteHeader matches nav entries by longest href prefix; a nested admin path needs its own entry or it activates its parent link.",
+        "No arrows in copy or labels; only named icons (calendar nav, date-picker months, flyer viewer, socials, event links) and the select caret. Public buttons are ghost (no border, hover:bg-ink/5) except the one primary, RSVP; icon-only ones keep an sr-only name.",
+        "Off-site links open in a new tab: target=_blank, rel noopener noreferrer (event links add nofollow ugc), sr-only ' (opens in a new tab)'; e2e/links-and-arrows.spec.ts enforces it.",
+        "The top bar has no background, so it must not stick (it would run over the text). Card dates use lib/day-label.ts; on the cached landing, DayText."
+      ],
+      "edges": [
+        "Calendar UI — UpcomingEvents links into /calendar/events/[id] with the occurrence start in the query string",
+        "Admin UI — imports the shared form controls, SiteHeader's admin nav set, and the event-origin badges and source reference for the event list and edit page",
+        "Landing and shell — the landing hero uses WiggleIcon with priority so it loads first; the landing also shows UpcomingEvents and PastEvents, the latter linking to the calendar",
+        "Domain logic — UpcomingEvents formats times with formatLocal from lib/time.ts",
+        "Data — UpcomingEvents reads upcoming occurrences through getUpcomingOccurrences in lib/db/queries; event-origin reads source, sourceRef, cancelledAt and adminEditedAt from events rows defined in lib/db/schema.ts",
+        "Static assets — logo components load the webp frames from public/letters/",
+        "Mobile e2e — e2e/mobile.spec.ts checks every page's control sizes and sideways scroll at 375, 390 and 768px"
+      ]
+    },
+    "landing": {
+      "summary": "This layer is the public face of the site: the root layout that loads the Amiri and Inter fonts and site-wide metadata, the landing page, the 404 page, the sitemap, robots rules, and the default share image. It is built as Next.js 16 App Router files, with colors and type defined as Tailwind v4 theme tokens in globals.css. Before touching it, know that pages set their own metadata and fall back to the root layout's defaults, and that the sitemap and landing page are regenerated on timers, not per request.",
+      "map": [
+        {
+          "name": "Fonts, colors, theme tokens and the cut-paper classes (.scrap, .pasted, .circled, .btn)",
+          "files": [
+            "app/globals.css",
+            "app/layout.tsx"
+          ]
+        },
+        {
+          "name": "Site-wide metadata and title template",
+          "files": [
+            "app/layout.tsx",
+            "lib/site.ts"
+          ]
+        },
+        {
+          "name": "Landing page",
+          "files": [
+            "app/page.tsx",
+            "app/page.test.ts"
+          ]
+        },
+        {
+          "name": "Upcoming events on the landing page",
+          "files": [
+            "app/page.tsx"
+          ]
+        },
+        {
+          "name": "Entry animation (stagger)",
+          "files": [
+            "app/globals.css"
+          ]
+        },
+        {
+          "name": "404 page and its ASCII art",
+          "files": [
+            "app/not-found.tsx"
+          ]
+        },
+        {
+          "name": "Sitemap",
+          "files": [
+            "app/sitemap.ts"
+          ]
+        },
+        {
+          "name": "robots.txt rules",
+          "files": [
+            "app/robots.ts"
+          ]
+        },
+        {
+          "name": "Default share image (Open Graph)",
+          "files": [
+            "app/opengraph-image.tsx",
+            "components/og/og-card.tsx"
+          ]
+        }
+      ],
+      "flows": [
+        {
+          "name": "Landing page render",
+          "steps": [
+            "Next.js serves app/page.tsx, prerendered and regenerated every 300 seconds (revalidate)",
+            "page.tsx sets its metadata with pageMetadata and absoluteTitle",
+            "It emits the JSON-LD scripts built by lib/seo.ts",
+            "It renders the see-through top bar (no logo), then the logo, the social buttons, PrayerSpace, Upcoming and Past events inside main#main"
+          ]
+        },
+        {
+          "name": "Sitemap generation",
+          "steps": [
+            "Next.js calls app/sitemap.ts, cached for 3600 seconds (revalidate)",
+            "It reads id, updatedAt, endTime, recurrence, and cancelledAt from the events table",
+            "It keeps only rows that listedInSitemap accepts",
+            "lastModified for / is the newest updatedAt, or BUILD_DATE when there are no events"
+          ]
+        },
+        {
+          "name": "404 response",
+          "steps": [
+            "An unmatched route renders app/not-found.tsx",
+            "A random index from 1 to 10 is chosen once per server boot",
+            "The file public/ascii/ascii<index>.txt is read from disk",
+            "The art is shown in an aria-hidden pre, and the page offers a link back home"
+          ]
+        }
+      ],
+      "files": [
+        "app/layout.tsx — root HTML shell, font variables, and site-wide metadata defaults",
+        "app/globals.css — Tailwind v4 import, color and font tokens, base styles, and animations",
+        "app/page.tsx — landing page with its metadata, JSON-LD, and upcoming events",
+        "app/sitemap.ts — sitemap built from events that are still listed",
+        "app/robots.ts — crawl rules and the sitemap location",
+        "app/not-found.tsx — 404 page showing random ASCII art",
+        "app/opengraph-image.tsx — default share image for pages without their own"
+      ],
+      "rules": [
+        "Keep the CSS variable names --font-amiri and --font-inter in step with layout.tsx, because the @theme tokens in globals.css read them.",
+        "Amiri is loaded at weight 400, normal style, for headings only; do not add bold or italic Amiri, since each adds preloaded files to every page.",
+        "Every italic on the site is Inter; do not use Amiri for body text.",
+        "Keep --color-dim at #6f655a; the comment records that #7a6f63 fails WCAG AA on paper.",
+        "Do not put title, description, or url in the root openGraph metadata; pages without their own openGraph get their own title and description.",
+        "Pages that need the bare title must set absoluteTitle, or the %s — site name template is applied.",
+        "indexable is derived from IS_PREVIEW_DEPLOYMENT; preview deployments must stay non-indexable.",
+        "Do not let the sitemap list deleted events, which are gone from the table, or cancelled events past their end; keep that filter in listedInSitemap.",
+        "robots disallows /admin and /api without a trailing slash, so the paths themselves are covered; /login must stay crawlable so its noindex is seen.",
+        "The 404 art must be at most 73 columns wide and needs public/ascii/ascii1.txt through ascii10.txt; ASCII_COUNT must match the number of files.",
+        "The ASCII index is picked once per boot, not per request; do not move the random pick into the request path."
+      ],
+      "edges": [
+        "Components — page.tsx renders PrayerSpace, UpcomingEvents, WiggleIcon, and WiggleLetters; layout.tsx wraps the app in BoilTickerProvider; opengraph-image.tsx renders SiteCard",
+        "Domain logic — metadata, JSON-LD, absoluteUrl, and listedInSitemap come from lib/seo.ts; names, URLs, and the preview flag come from lib/site.ts",
+        "Data — sitemap.ts reads the events table through lib/db/client and lib/db/schema; events changing also changes the landing page and calendar dates",
+        "Static assets — not-found.tsx reads public/ascii/ascii1.txt through ascii10.txt from disk",
+        "Auth and access — robots.ts keeps crawlers out of /admin and /api; /login is left open so its noindex is read",
+        "Calendar UI — the calendar pages share the events data that drives sitemap lastModified"
+      ]
+    },
+    "domain": {
+      "summary": "Plain TypeScript for Santa Cruz timezone and recurrence math, prayer times, validation, sign-in rules, rate limits and SEO. Calendar math walks dates in SITE_TZ. The timeline planner: lib/timeline-llm.ts asks DeepInfra (Llama 3.3 70B Turbo) for at most two follow-ups and then the steps, by number, from the Playbook; on no key, PLANNER_LLM=off, an error or 20s it falls back to the rules in lib/timeline-plan.ts. lib/playbook-content.ts is the stock Playbook; lib/planning.ts still dates the older event checklists.",
+      "map": [
+        {
+          "name": "Recurrence and event occurrences",
+          "files": [
+            "lib/rrule-lite.ts",
+            "lib/occurrence.ts"
+          ]
+        },
+        {
+          "name": "Timezone and local-date helpers",
+          "files": [
+            "lib/time.ts"
+          ]
+        },
+        {
+          "name": "Prayer times (Aladhan fetch, cache, endpoint)",
+          "files": [
+            "lib/aladhan.ts",
+            "app/api/prayer-times/route.ts"
+          ]
+        },
+        {
+          "name": "Event field rules and links (admin form and import share them)",
+          "files": [
+            "lib/event-rules.ts",
+            "lib/import/schema.ts"
+          ]
+        },
+        {
+          "name": "Import request body validation (operations, dryRun flag, links, limits)",
+          "files": [
+            "lib/import/schema.ts",
+            "lib/rate-limit.ts"
+          ]
+        },
+        {
+          "name": "Google sign-in eligibility",
+          "files": [
+            "lib/auth-policy.ts"
+          ]
+        },
+        {
+          "name": "Admin seed promotion and removal guard",
+          "files": [
+            "lib/admin-seed.ts"
+          ]
+        },
+        {
+          "name": "Rate limiting (DB counter)",
+          "files": [
+            "lib/rate-limit.ts"
+          ]
+        },
+        {
+          "name": "Site constants and SEO metadata/JSON-LD",
+          "files": [
+            "lib/site.ts",
+            "lib/seo.ts"
+          ]
+        }
+      ],
+      "flows": [
+        {
+          "name": "Recurring event occurrences",
+          "steps": [
+            "An EventInput arrives with a start/end instant, recurrence fields, and cancellations as local YYYY-MM-DD strings",
+            "expandEvents in lib/rrule-lite.ts walks local calendar dates over the requested range, honouring frequency, interval, and weekday filters",
+            "Each date plus the start's local time is converted back to an instant with the SITE_TZ helpers in lib/time.ts",
+            "Dates listed in cancellations are dropped",
+            "Occurrence objects are returned to the caller"
+          ]
+        },
+        {
+          "name": "Event page resolves which occurrence to show",
+          "steps": [
+            "resolveOccurrence in lib/occurrence.ts checks the ?occurrence= param for an exact, uncancelled occurrence start",
+            "If no exact match, a one-off event returns its own times",
+            "A series returns its next occurrence within one year of now",
+            "If the series has ended, it returns the last occurrence"
+          ]
+        },
+        {
+          "name": "Prayer-times request",
+          "steps": [
+            "GET in app/api/prayer-times/route.ts applies the per-IP in-memory token bucket (30 per minute)",
+            "getPrayerTimes in lib/aladhan.ts looks up the prayer-times cache table",
+            "On a miss, it fetches Aladhan for the fixed campus coordinates with ISNA method",
+            "trimToHm reduces each time to HH:mm, dropping suffixes such as (PDT)",
+            "The result is cached only if the date falls inside the 730-day window, with a 90-day TTL for past dates and 7-day TTL for future dates",
+            "DEFAULT_PRAYER_TIMES is the fallback set of times"
+          ]
+        },
+        {
+          "name": "Import request validation",
+          "steps": [
+            "The raw body must be at most 256 KB",
+            "importRequestSchema in lib/import/schema.ts parses it with strict objects, rejecting unknown fields",
+            "The optional boolean dryRun field is accepted alongside the operations",
+            "Source and sourceId are checked by pattern, and the source 'manual' is refused",
+            "Operations are capped at 50",
+            "Dates pass the shared realYmd rule and the optional links array passes the shared link rule, both from lib/event-rules.ts",
+            "Valid tokens are rate-limited per token and IP (30 per 10 minutes) and per token (120 per hour) via hitRateLimit"
+          ]
+        },
+        {
+          "name": "Admin promotion at sign-in",
+          "steps": [
+            "isAllowedGoogleSignIn in lib/auth-policy.ts checks the verified email and Workspace hd claim, or an extra allowed email",
+            "seedAdminIfEligible in lib/admin-seed.ts checks whether the email is in the seed list",
+            "It then checks the admin_removals table by email or user id",
+            "If not removed, it inserts the admin row with no nomination id"
+          ]
+        }
+      ],
+      "files": [
+        "lib/time.ts — SITE_TZ; local day, month, year and school-year conversions; lib/event-time.ts words event times without the stored stand-ins",
+        "lib/rrule-lite.ts — recurrence expansion into dated occurrences",
+        "lib/occurrence.ts — picks the occurrence an event page shows",
+        "lib/aladhan.ts — prayer-time fetch, cache window, and defaults",
+        "app/api/prayer-times/route.ts — public prayer-times endpoint with per-IP rate limit",
+        "lib/event-rules.ts — field limits, link rules, and date rules shared by the admin form and import",
+        "lib/import/schema.ts — strict validation for the import request body, its limits, links, and the dryRun flag",
+        "lib/rate-limit.ts — fixed-window counter in the rate_limits table",
+        "lib/auth-policy.ts — which Google accounts may sign in",
+        "lib/admin-seed.ts — grants admin from the seed list, honouring prior removals",
+        "lib/site.ts — site name, URL, tagline, and social/prayer-space placeholders",
+        "lib/seo.ts — page metadata, OpenGraph defaults, and JSON-LD builders"
+      ],
+      "rules": [
+        "Wall-clock recurrence walks local calendar dates and converts each back to an instant; never step by 24-hour offsets, or DST shifts the times.",
+        "All local-time conversions go through lib/time.ts and SITE_TZ. The school year runs Sep to Aug, summer last (schoolYearOf).",
+        "Dates used as calendar values are UTC-midnight Dates; do not treat them as instants.",
+        "Do not cache prayer times outside the 730-day window; visitors can request any date, and unbounded writes were the problem.",
+        "The in-memory prayer-times rate bucket is per serverless instance and is a known limitation; do not treat it as a global limit.",
+        "lib/rate-limit.ts costs a database write per call, so call it only for authenticated requests.",
+        "Import body objects are strict; adding a field such as dryRun or links means updating the schema and docs/import.md together.",
+        "An import upsert replaces the whole links list, so omitting links on an event clears its links.",
+        "Link URLs must be http(s) with a host; relative URLs, javascript:, data:, mailto:, and URLs with a user or password are refused.",
+        "Links are at most 3 per event, with labels of 1 to 40 characters, enforced by lib/event-rules.ts for both the admin form and import.",
+        "The source 'manual' is reserved for events made in the admin form; the import schema must keep refusing it.",
+        "Event field rules in lib/event-rules.ts must stay shared by the admin form and import, so both paths enforce the same limits.",
+        "Dates must be real calendar dates between 2000 and 2100; a bad date can make a page expand millions of recurrences."
+      ],
+      "edges": [
+        "Calendar UI — uses the time and recurrence helpers and resolveOccurrence to place and expand events",
+        "Admin UI — the event form applies the field rules and link rows from lib/event-rules.ts; admin actions use seedAdminIfEligible-related admin records",
+        "Landing and shell — pages get metadata and JSON-LD from lib/seo.ts and constants from lib/site.ts",
+        "Auth and access — the sign-in flow calls isAllowedGoogleSignIn and seedAdminIfEligible",
+        "Data — aladhan.ts reads and writes the prayer-times cache table; rate-limit.ts writes the rate_limits table; admin-seed reads admin_removals and writes admins; events.links is a nullable JSON column (migration 0005)",
+        "Data — lib/import/apply.ts and app/api/import/events/route.ts consume the validated import schema",
+        "Wire contract — POST /api/import/events body is validated by lib/import/schema.ts and documented in docs/import.md"
+      ]
+    },
+    "tests": {
+      "summary": "The Tests layer holds the Vitest unit and component test setup (happy-dom, Testing Library, jest-dom matchers) and the Playwright e2e setup that runs against a freshly seeded throwaway database. Both are pinned away from production: Vitest forces an in-memory Turso URL and a production site URL, and Playwright starts its own dev server on a seeded temp DB. The key idea before touching anything is that tests must never reach the real TURSO_DATABASE_URL from .env.local, which may be production.",
+      "map": [
+        {
+          "name": "Unit and component test environment",
+          "files": [
+            "vitest.config.ts",
+            "test/setup.ts"
+          ]
+        },
+        {
+          "name": "Isolated test database helper",
+          "files": [
+            "test/db.ts"
+          ]
+        },
+        {
+          "name": "End-to-end test server and config",
+          "files": [
+            "playwright.config.ts",
+            "scripts/seed-local.ts"
+          ]
+        },
+        {
+          "name": "Signing in as seeded admin or member in e2e",
+          "files": [
+            "e2e/fixtures.ts",
+            "playwright.config.ts"
+          ]
+        },
+        {
+          "name": "Phone and tablet layout checks in e2e (overflow, tap targets, console errors, collapsed earlier-this-month list)",
+          "files": [
+            "e2e/mobile.spec.ts",
+            "playwright.config.ts"
+          ]
+        },
+        {
+          "name": "Past events e2e checks (landing list, past event pages with no RSVP)",
+          "files": [
+            "e2e/past-events.spec.ts",
+            "scripts/seed-local.ts"
+          ]
+        },
+        {
+          "name": "Event timing e2e checks",
+          "files": [
+            "e2e/event-timing.spec.ts",
+            "scripts/seed-local.ts"
+          ]
+        },
+        {
+          "name": "Import UI e2e checks (including the event page RSVP sign-in link target)",
+          "files": [
+            "e2e/import-ui.spec.ts",
+            "e2e/fixtures.ts"
+          ]
+        }
+      ],
+      "flows": [
+        {
+          "name": "Running e2e tests",
+          "steps": [
+            "playwright.config.ts sets E2E_SEED_FILE to a temp path if unset",
+            "webServer runs scripts/seed-local.ts against a temp file: DB URL and writes session tokens to the seed file",
+            "The same command then starts bun run dev on port 3210 with TURSO_DATABASE_URL pointing at that temp DB",
+            "Specs in e2e/ call signIn from e2e/fixtures.ts, which reads the seed file and adds the authjs.session-token cookie",
+            "Playwright tears down the dev server when the run ends"
+          ]
+        },
+        {
+          "name": "Using an isolated database in a unit test",
+          "steps": [
+            "Test calls createTestDb() from test/db.ts",
+            "A unique temp SQLite file is created per call",
+            "Drizzle is bound to that libSQL client with the app schema",
+            "Migrations are applied before the test uses the db",
+            "close() deletes the temp file"
+          ]
+        }
+      ],
+      "files": [
+        "vitest.config.ts — Vitest config: happy-dom, setup file, env pins, @ alias",
+        "test/setup.ts — loads jest-dom matchers for Vitest",
+        "test/db.ts — creates a per-call temp libSQL database with the app schema",
+        "playwright.config.ts — e2e config: starts seeded dev server or uses PLAYWRIGHT_BASE_URL",
+        "scripts/seed-local.ts — seeds the e2e temp DB and writes session tokens",
+        "e2e/fixtures.ts — seed reader and signIn helper for session cookies",
+        "e2e/mobile.spec.ts — phone and tablet layout, overflow and tap-target checks",
+        "e2e/past-events.spec.ts — landing past list and past event page checks",
+        "e2e/event-timing.spec.ts — event timing e2e checks",
+        "e2e/import-ui.spec.ts — import UI checks, including the RSVP sign-in link target"
+      ],
+      "rules": [
+        "Vitest pins TURSO_DATABASE_URL to file::memory: and clears TURSO_AUTH_TOKEN, so unit tests must not rely on a real Turso database.",
+        "Vitest pins NEXT_PUBLIC_SITE_URL to https://ucscmsa.com; SEO tests (canonicals, sitemap, JSON-LD) depend on this value.",
+        "Vitest excludes e2e/ so Playwright specs are not run by Vitest.",
+        "Never point e2e at .env.local's TURSO_DATABASE_URL; the e2e server is always given a seeded temp DB unless PLAYWRIGHT_BASE_URL is set.",
+        "When PLAYWRIGHT_BASE_URL is set, no server is launched, and E2E_SEED_FILE must point to that server's own seed output or signIn fails.",
+        "Do not use file::memory: or shared-cache memory for createTestDb; per-connection memory DBs make transaction commits invisible, so each call uses its own temp file.",
+        "reuseExistingServer is false, so Playwright always starts a fresh dev server on port 3210.",
+        "The mobile overflow check must compare the page's width against the configured viewport width, not window.innerWidth; Chrome's mobile emulation widens innerWidth to fit overflow, so the old check could never fail.",
+        "Each new layout or regression check must be shown to fail on the broken state before it is trusted."
+      ],
+      "edges": [
+        "Data — test/db.ts builds a Drizzle client from lib/db/schema and applies its migrations; e2e seeds through scripts/seed-local.ts.",
+        "Auth and access — e2e/fixtures.ts signs in by setting the Auth.js authjs.session-token cookie with seeded tokens.",
+        "Auth and access — e2e checks that the event page's RSVP sign-in link goes to /login with callbackUrl set to that event.",
+        "Runtime and tooling — the e2e webServer runs bun and the Next.js dev server; Vitest uses @vitejs/plugin-react and the @ path alias.",
+        "Domain logic — SEO and environment-dependent tests rely on NEXT_PUBLIC_SITE_URL being pinned in vitest.config.ts.",
+        "Import API — the import UI e2e spec exercises the import flow; the API's dryRun mode is covered by its own route unit test."
+      ]
+    }
+  },
+  "builtAt": "f3f855d"
+}

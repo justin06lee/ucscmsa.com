@@ -1,0 +1,30 @@
+- says: Prefer ghost buttons over outlined pills; icon-only for socials
+  why: "Justin, Oct 29: asked for icons instead of text labels and more ghost buttons"
+  scope: project
+  strength: strong
+  source: manual
+  id: p-e73wyu
+- says: Keep buttons vertically slim (about 32px drawn over a 44px tap target)
+  why: "Justin, Oct 30: make all the buttons less tall"
+  scope: project
+  strength: strong
+  source: manual
+  id: p-1lpa8p
+- says: "Paper Mario vibe minus the Mario: papery cut-out plants layered in the foreground and background with a little parallax; tasteful and quiet, not a cartoon"
+  why: "Justin, Oct 31: UCSC is very jungley; prototype on the home page first"
+  scope: project
+  strength: strong
+  source: manual
+  id: p-334548
+- says: Drawn paper cut-outs are the current look; real photos on paper only if properly executed
+  why: "Justin, Oct 31: the realistic route lost on execution, not on idea"
+  scope: project
+  strength: strong
+  source: manual
+  id: p-atyya5
+- says: "The jungle is for the home page only; other pages stay fairly normal: same paper palette, type and card feel, at most a subtle texture or edge"
+  why: "Justin, Oct 31: approved shipping the drawn version"
+  scope: project
+  strength: strong
+  source: manual
+  id: p-3nlejh

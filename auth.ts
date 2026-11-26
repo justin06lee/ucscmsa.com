@@ -16,6 +16,8 @@ const seedEmails = (process.env.ADMIN_SEED_EMAILS ?? "")
   .map((s) => s.trim().toLowerCase())
   .filter(Boolean);
 
+const EXTRA_ALLOWED_EMAILS = new Set(["ucsc.msa@gmail.com"]);
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: DrizzleAdapter(db, {
     usersTable: users,
@@ -28,7 +30,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     async signIn({ user }) {
       const email = (user.email ?? "").toLowerCase();
-      if (!email.endsWith("@ucsc.edu")) return false;
+      if (!email.endsWith("@ucsc.edu") && !EXTRA_ALLOWED_EMAILS.has(email)) {
+        return false;
+      }
       // Normalize email to lowercase before the adapter persists it. Without this,
       // case-sensitive lookups (eq(users.email, ...)) silently fail when Google
       // returns a mixed-case email.
